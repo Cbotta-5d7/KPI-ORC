@@ -6539,7 +6539,7 @@ def api_period_report():
     sessions = {}
     _all_evt_rows = []  # (date_str, pilot, poste, rn, r) — collected in one pass, attached after
     def _resolve_row_date(r, pilot, poste):
-        date_str = str(r[39] if len(r) > 39 else '').strip() or _row_date(r[2])
+        date_str = (str(r[39]).strip() if len(r) > 39 and r[39] is not None else '') or _row_date(r[2])
         if not date_str: return None
         if filter_pilot and pilot.lower() != filter_pilot: return None
         if filter_poste and poste.lower() != filter_poste: return None
