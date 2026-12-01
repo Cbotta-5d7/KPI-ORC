@@ -8333,6 +8333,16 @@ select{cursor:default}
     </div>
     <button class="btn-login" onclick="doLogin()">Valider</button>
     <div class="ln-err" id="ln-err"></div>
+    <div id="ln-time-alert" style="display:none;position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.55);align-items:center;justify-content:center">
+      <div style="background:#fff;border-radius:14px;padding:26px 28px;max-width:340px;width:90%;box-shadow:0 20px 60px rgba(0,0,0,.4);text-align:center">
+        <div style="font-size:30px;margin-bottom:10px">⚠️</div>
+        <div id="ln-time-alert-msg" style="color:#1e3a8a;font-weight:700;font-size:calc(14px*var(--zf,1));margin-bottom:20px;line-height:1.6"></div>
+        <div style="display:flex;gap:10px">
+          <button onclick="loginAlertModify()" style="flex:1;padding:10px;border:2px solid #1d4ed8;background:#fff;color:#1d4ed8;border-radius:8px;font-size:calc(13px*var(--zf,1));font-weight:700;cursor:pointer">✏ Modifier</button>
+          <button onclick="loginAlertConfirm()" style="flex:1;padding:10px;border:none;background:#1d4ed8;color:#fff;border-radius:8px;font-size:calc(13px*var(--zf,1));font-weight:700;cursor:pointer">✓ Confirmer</button>
+        </div>
+      </div>
+    </div>
     <div style="margin-top:12px;border-top:1px solid rgba(255,255,255,.15);padding-top:12px;text-align:center">
       <button onclick="doGuestLogin()" style="background:rgba(255,255,255,.12);color:#cbd5e1;border:1px solid rgba(255,255,255,.25);border-radius:7px;padding:7px 18px;font-size:calc(12px*var(--zf,1));cursor:pointer;width:100%;font-weight:600">👁 Consulter en tant qu'invité</button>
     </div>
@@ -10237,6 +10247,29 @@ async function doLogin() {
   document.getElementById('ln-err').textContent = '';
   if (!pilot) { document.getElementById('ln-err').textContent='Choisir un pilote'; return; }
   if (!poste) { document.getElementById('ln-err').textContent='Choisir un modèle horaire'; return; }
+  if (!window._loginTimeConfirmed) {
+    const DAY_KEYS=['dim','lun','mar','mer','jeu','ven','sam'];
+    const todayKey=DAY_KEYS[new Date().getDay()];
+    const _m=(_cfgModelsBase||[]).find(m=>m.nom===poste);
+    if(_m&&_m.jours&&_m.jours[todayKey]){
+      const _deb=_m.jours[todayKey].debut||'',_fin=_m.jours[todayKey].fin||'';
+      if(_deb&&_fin){
+        const _now=new Date(),_nowMin=_now.getHours()*60+_now.getMinutes();
+        const [_dH,_dM]=_deb.split(':').map(Number),[_fH,_fM]=_fin.split(':').map(Number);
+        let _debMin=_dH*60+_dM,_finMin=_fH*60+_fM;
+        if(_finMin<=_debMin)_finMin+=1440;
+        let _n=_nowMin;if(_finMin>1440&&_n<_debMin)_n+=1440;
+        if(_n<_debMin-120||_n>_finMin+120){
+          const _hh=String(_now.getHours()).padStart(2,'0'),_mm=String(_now.getMinutes()).padStart(2,'0');
+          document.getElementById('ln-time-alert-msg').innerHTML=
+            'Attention, vous êtes sûr de vouloir vous connecter sur le poste<br><b>"'+poste+'"</b> ?<br><span style="font-size:calc(12px*var(--zf,1));color:#64748b;font-weight:400">Il est actuellement <b>'+_hh+'h'+_mm+'</b></span>';
+          document.getElementById('ln-time-alert').style.display='flex';
+          return;
+        }
+      }
+    }
+  }
+  delete window._loginTimeConfirmed;
   const r = await fetch('/api/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({pilot,poste,pw,copilote:(document.getElementById('ln-copilote')?.value)||''})});
   if (!r) return;
   const d = await r.json();
@@ -10278,6 +10311,16 @@ async function doLogin() {
   }
 }
 
+function loginAlertConfirm(){
+  document.getElementById('ln-time-alert').style.display='none';
+  window._loginTimeConfirmed=true;
+  doLogin();
+}
+function loginAlertModify(){
+  document.getElementById('ln-time-alert').style.display='none';
+  const sel=document.getElementById('ln-model');
+  if(sel){sel.value='';sel.dispatchEvent(new Event('change'));sel.focus();try{sel.click();}catch(e){}}
+}
 function toggleExcelPanel(){
   var p=document.getElementById('excel-panel');
   if(!p) return;
